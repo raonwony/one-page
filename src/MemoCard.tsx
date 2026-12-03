@@ -4,7 +4,7 @@ import { Icon } from './Icons'
 import { getImageBlob } from './store'
 import type { Memo } from './types'
 
-function MemoImage({ id }: { id: string }) {
+function MemoImage({ id, full }: { id: string; full?: boolean }) {
   const [src, setSrc] = useState<string | null>(null)
   useEffect(() => {
     let url: string | null = null
@@ -19,32 +19,38 @@ function MemoImage({ id }: { id: string }) {
       if (url) URL.revokeObjectURL(url)
     }
   }, [id])
-  return src ? <img className="memo-img" src={src} alt="" /> : <div className="memo-img placeholder"><Icon name="image" /></div>
+  return src ? <img className={'memo-img' + (full ? ' full' : '')} src={src} alt="" /> : <div className="memo-img placeholder"><Icon name="image" /></div>
 }
 
 export function MemoCard(props: {
   memo: Memo
+  /** 앞쪽 체크 칸의 상태. null/생략이면 체크 칸을 보이지 않는다. */
   selected?: boolean | null
-  onTap?: () => void
+  /** 체크 칸을 눌렀을 때 (메모 선택은 여기서만 된다) */
+  onSelect?: () => void
   onEdit?: () => void
   onDelete?: () => void
   trailing?: ReactNode
 }) {
-  const { memo, selected, onTap, onEdit, onDelete, trailing } = props
+  const { memo, selected, onSelect, onEdit, onDelete, trailing } = props
+  const [open, setOpen] = useState(false)
   const canEdit = !!onEdit
-  // 글을 꾹 눌러 범위를 잡거나 드래그로 선택한 직후에는 카드가 선택(체크)되지 않게 한다.
+  // 메모를 누르면 전문이 펼쳐지고, 다시 누르면 접힌다. 글을 꾹 눌러 범위를 잡거나 드래그한 직후에는 펼침이 바뀌지 않게 한다.
   const handleClick = () => {
     if (window.getSelection()?.toString()) return
-    onTap?.()
+    setOpen((o) => !o)
   }
 
   return (
     <div
-      className={'card memo' + (selected ? ' selected' : '')}
+      className={'card memo' + (selected ? ' selected' : '') + (open ? ' open' : '')}
       onClick={handleClick}
     >
       {selected !== null && selected !== undefined && (
-        <span className={'dot' + (selected ? ' on' : '')}>{selected && <Icon name="check" size={14} />}</span>
+        <button className="dot-hit" aria-label={selected ? '선택 해제' : '선택'} aria-pressed={selected}
+          onClick={(e) => { e.stopPropagation(); onSelect?.() }}>
+          <span className={'dot' + (selected ? ' on' : '')}>{selected && <Icon name="check" size={14} />}</span>
+        </button>
       )}
       <div className="memo-body">
         {memo.type === 'link' && (
@@ -53,11 +59,11 @@ export function MemoCard(props: {
             <div className="memo-text">{memo.linkTitle ?? memo.url}</div>
           </>
         )}
-        {memo.type === 'text' && <div className="memo-text clamp">{memo.body || '(빈 메모)'}</div>}
+        {memo.type === 'text' && <div className={'memo-text clamp' + (open ? ' open' : '')}>{memo.body || '(빈 메모)'}</div>}
         {memo.type === 'image' && (
           <>
-            {memo.body && <div className="memo-text clamp caption">{memo.body}</div>}
-            <MemoImage id={memo.id} />
+            {memo.body && <div className={'memo-text clamp caption' + (open ? ' open' : '')}>{memo.body}</div>}
+            <MemoImage id={memo.id} full={open} />
           </>
         )}
         <div className="memo-meta">

@@ -219,7 +219,7 @@ export function AddExistingSheet({ noteId, onClose }: { noteId: string; onClose:
       <h3>메모지 추가</h3>
       <div className="stack scroll">
         {candidates.length === 0 && <p className="hint">추가할 수 있는 메모지가 없어요.</p>}
-        {candidates.map((m) => <MemoCard key={m.id} memo={m} selected={picked.has(m.id)} onTap={() => toggle(m.id)} />)}
+        {candidates.map((m) => <MemoCard key={m.id} memo={m} selected={picked.has(m.id)} onSelect={() => toggle(m.id)} />)}
       </div>
       <div className="row">
         <span className="grow" />

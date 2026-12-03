@@ -32,8 +32,8 @@ export function InboxScreen({ openNote, toast }: { openNote: (id: string) => voi
           <div className="empty"><Icon name="inbox" size={48} /><p>받은함이 비어 있어요.<br />오른쪽 아래 버튼으로 생각을 적어보세요.</p></div>
         )}
         {memos.map((m) => (
-          <MemoCard key={m.id} memo={m} selected={has ? selected.has(m.id) : null}
-            onTap={() => toggle(m.id)}
+          <MemoCard key={m.id} memo={m} selected={selected.has(m.id)}
+            onSelect={() => toggle(m.id)}
             onEdit={has ? undefined : () => setEditing(m)}
             onDelete={has ? undefined : () => setDeleting(m)} />
         ))}
