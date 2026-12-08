@@ -108,14 +108,14 @@ export default function App() {
       </main>
 
       {!noteId && (
-        <button className="fab" aria-label="빠른 메모" onClick={() => setCapturing(true)}><Icon name="plus" size={26} /></button>
+        <button className="fab" aria-label="빠른 메모" onClick={() => setCapturing(true)}><Icon name="plus" size={30} /></button>
       )}
 
       {!noteId && (
         <nav className="tabbar">
-          <button className={tab === 'inbox' ? 'on' : ''} onClick={() => setTab('inbox')}><Icon name="inbox" /><span>받은함</span></button>
-          <button className={tab === 'notes' ? 'on' : ''} onClick={() => setTab('notes')}><Icon name="note" /><span>노트</span></button>
-          <button className={tab === 'settings' ? 'on' : ''} onClick={() => setTab('settings')}><Icon name="settings" /><span>설정</span></button>
+          <button className={tab === 'inbox' ? 'on' : ''} onClick={() => setTab('inbox')}><Icon name="inbox" size={26} /><span>받은함</span></button>
+          <button className={tab === 'notes' ? 'on' : ''} onClick={() => setTab('notes')}><Icon name="note" size={26} /><span>노트</span></button>
+          <button className={tab === 'settings' ? 'on' : ''} onClick={() => setTab('settings')}><Icon name="settings" size={26} /><span>설정</span></button>
         </nav>
       )}
 

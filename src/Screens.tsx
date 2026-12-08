@@ -11,7 +11,8 @@ import {
   ARCHIVE_NOTE_ID, dateKey, dateNotes, deleteMemo, getOrCreateDateNote, inboxMemos, memosOfNote, namedNotes,
   removeMemoFromNote, reorderMemosInNote, updateNoteBody, useStore,
 } from './store'
-import { DATE_NOTE_ICON, DEFAULT_NOTE_ICON, NOTE_ICONS, type Memo, type Note } from './types'
+import { type Memo, type Note } from './types'
+import { NoteIcon } from './NoteIcon'
 
 // ---------------- 받은함 ----------------
 
@@ -101,7 +102,7 @@ export function NoteListScreen({ openNote }: { openNote: (id: string) => void })
 
   const tile = (n: Note) => (
     <button key={n.id} className="card list-item" onClick={() => openNote(n.id)}>
-      <span className="avatar">{n.kind === 'date' ? DATE_NOTE_ICON : NOTE_ICONS[n.icon ?? ''] ?? NOTE_ICONS[DEFAULT_NOTE_ICON]}</span>
+      <span className="avatar"><NoteIcon note={n} /></span>
       <span className="grow-text">
         <span className="title">{n.kind === 'date' ? koreanDate(n.noteDate) : n.name}</span>
         {n.body && <span className="sub">{n.body}</span>}
@@ -116,7 +117,7 @@ export function NoteListScreen({ openNote }: { openNote: (id: string) => void })
       <header className="appbar">
         <h1>노트</h1>
         <span className="grow" />
-        <button className="icon-btn" aria-label="노트 만들기" onClick={() => setMenu(true)}><Icon name="plus" /></button>
+        <button className="icon-btn" aria-label="노트 만들기" onClick={() => setMenu(true)}><Icon name="add" /></button>
       </header>
       <div className="content">
         <h2>이름 있는 노트</h2>
@@ -225,7 +226,7 @@ export function NoteDetailScreen({ noteId, back, openNote, toast }: { noteId: st
         </Sortable>
         {note && noteId !== ARCHIVE_NOTE_ID && <NoteLinks key={noteId} noteId={noteId} openNote={openNote} />}
       </div>
-      <button className="fab" aria-label="메모지 추가" onClick={() => setAdding(true)}><Icon name="plus" size={26} /></button>
+      <button className="fab" aria-label="메모지 추가" onClick={() => setAdding(true)}><Icon name="plus" size={30} /></button>
       {adding && <AddExistingSheet noteId={noteId} onClose={() => setAdding(false)} />}
       {editingNote && note && <NoteFormSheet editing={note} onClose={() => setEditingNote(false)} />}
       {editingMemo && <CaptureSheet editing={editingMemo} onClose={() => setEditingMemo(null)} onSaved={toast} />}

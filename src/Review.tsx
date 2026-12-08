@@ -5,12 +5,12 @@ import { MemoCard } from './MemoCard'
 import { recommendNotes } from './recommend'
 import { AttachSheet, NoteFormSheet } from './Sheets'
 import { attachMemosToNote, inboxMemos, useStore } from './store'
-import { DATE_NOTE_ICON, DEFAULT_NOTE_ICON, NOTE_ICONS, type Note } from './types'
+import { NoteIcon } from './NoteIcon'
+import { type Note } from './types'
 
 export const REVIEW_SIZE = 5
 
-const noteLabel = (n: Note) =>
-  n.kind === 'date' ? `${DATE_NOTE_ICON} ${koreanDate(n.noteDate)}` : `${NOTE_ICONS[n.icon ?? ''] ?? NOTE_ICONS[DEFAULT_NOTE_ICON]} ${n.name}`
+const noteLabel = (n: Note) => (n.kind === 'date' ? koreanDate(n.noteDate) : n.name)
 
 /** 정리 타임: 받은함의 오래된 메모를 한 장씩 꺼내 노트에 붙이거나 건너뛴다. */
 export function ReviewScreen({ onClose }: { onClose: () => void }) {
@@ -63,12 +63,12 @@ export function ReviewScreen({ onClose }: { onClose: () => void }) {
             <h2>노트에 붙이기</h2>
             <div className="chips wrap">
               {recommendNotes(s, memo).map((n) => (
-                <button key={n.id} className="chip big" disabled={busy} onClick={() => void attach(n)}>{noteLabel(n)}</button>
+                <button key={n.id} className="chip big" disabled={busy} onClick={() => void attach(n)}><NoteIcon note={n} size={20} /> {noteLabel(n)}</button>
               ))}
               <button className="chip big" disabled={busy} onClick={() => setSheet('other')}>다른 노트…</button>
             </div>
             <div className="row">
-              <button className="btn primary grow center" disabled={busy} onClick={() => setSheet('new')}><Icon name="plus" size={18} /> 새 노트 만들기</button>
+              <button className="btn primary grow center" disabled={busy} onClick={() => setSheet('new')}><Icon name="add" size={18} /> 새 노트 만들기</button>
               <button className="btn grow center" disabled={busy} onClick={next}>건너뛰기</button>
             </div>
           </>

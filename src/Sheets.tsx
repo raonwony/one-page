@@ -7,7 +7,8 @@ import {
   ARCHIVE_NOTE_ID, allMemos, attachMemosToNote, createCaptured, createNamedNote,
   memosOfNote, namedNotes, updateMemoText, updateNamedNote, useStore, dateNotes,
 } from './store'
-import { DATE_NOTE_ICON, DEFAULT_NOTE_ICON, NOTE_ICONS, type Memo, type Note } from './types'
+import { DEFAULT_NOTE_ICON, NOTE_ICONS, type Memo, type Note } from './types'
+import { NoteIcon } from './NoteIcon'
 import { koreanDate } from './format'
 import { isIdeaBody } from './obsidianExport'
 import { suggestTags, typingTag } from './search'
@@ -185,8 +186,8 @@ export function NoteFormSheet({ editing, initialName, onClose, onDone }: { editi
       <input className="input" autoFocus value={name} placeholder="노트 이름" onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') void save() }} />
       <div className="icon-grid">
-        {Object.entries(NOTE_ICONS).map(([key, glyph]) => (
-          <button key={key} className={'icon-choice' + (icon === key ? ' on' : '')} onClick={() => setIcon(key)} aria-label={key}>{glyph}</button>
+        {Object.entries(NOTE_ICONS).map(([key, label]) => (
+          <button key={key} className={'icon-choice' + (icon === key ? ' on' : '')} onClick={() => setIcon(key)} aria-label={label} title={label}><Icon name={key} size={32} /></button>
         ))}
       </div>
       <div className="row">
@@ -214,16 +215,16 @@ export function AttachSheet({ memoIds, onClose, onAttached }: { memoIds: string[
       <div className="list">
         {namedNotes(s).filter((n) => n.id !== ARCHIVE_NOTE_ID).map((n) => (
           <button key={n.id} className="list-item" onClick={() => void attach(n)}>
-            <span className="avatar">{NOTE_ICONS[n.icon ?? ''] ?? NOTE_ICONS[DEFAULT_NOTE_ICON]}</span>{n.name}
+            <span className="avatar"><NoteIcon note={n} /></span>{n.name}
           </button>
         ))}
         {dateNotes(s).slice(0, 5).map((n) => (
           <button key={n.id} className="list-item" onClick={() => void attach(n)}>
-            <span className="avatar">{DATE_NOTE_ICON}</span>{koreanDate(n.noteDate)}
+            <span className="avatar"><NoteIcon note={n} /></span>{koreanDate(n.noteDate)}
           </button>
         ))}
         <button className="list-item accent" onClick={() => setCreating(true)}>
-          <span className="avatar"><Icon name="plus" size={18} /></span>새 노트 만들기
+          <span className="avatar"><Icon name="add" size={18} /></span>새 노트 만들기
         </button>
       </div>
     </Sheet>

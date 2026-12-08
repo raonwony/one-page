@@ -50,20 +50,20 @@ export interface SyncPayload {
   links: NoteMemoLink[]
 }
 
+/** 노트 종류: 저장되는 키 → 이름. 그림은 Icons 의 같은 키. */
 export const NOTE_ICONS: Record<string, string> = {
-  work: '💼',
-  idea: '💡',
-  travel: '✈️',
-  book: '📖',
-  heart: '🤍',
-  star: '⭐',
-  home: '🏠',
-  money: '🐷',
-  health: '🌿',
-  code: '💻',
+  work: '일',
+  idea: '아이디어',
+  travel: '여행',
+  book: '독서',
+  heart: '마음',
+  star: '중요',
+  home: '일상',
+  money: '돈',
+  health: '건강',
+  code: '성장',
 }
 export const DEFAULT_NOTE_ICON = 'work'
-export const DATE_NOTE_ICON = '📅'
 
 /** 'T' 뒤에 타임존이 없으면 로컬 시각(기존 앱 방식), 소수점은 3자리까지만 사용. */
 export function parseDate(s: string): number {

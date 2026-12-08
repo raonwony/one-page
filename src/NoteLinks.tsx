@@ -3,10 +3,10 @@ import { koreanDate } from './format'
 import { Icon } from './Icons'
 import { Sheet } from './Sheet'
 import { ARCHIVE_NOTE_ID, connectNotes, dateNotes, disconnectNotes, linkedNotes, namedNotes, useStore } from './store'
-import { DATE_NOTE_ICON, DEFAULT_NOTE_ICON, NOTE_ICONS, type Note } from './types'
+import { NoteIcon } from './NoteIcon'
+import { type Note } from './types'
 
 const titleOf = (n: Note) => (n.kind === 'date' ? koreanDate(n.noteDate) : n.name ?? '노트')
-const glyphOf = (n: Note) => (n.kind === 'date' ? DATE_NOTE_ICON : NOTE_ICONS[n.icon ?? ''] ?? NOTE_ICONS[DEFAULT_NOTE_ICON])
 
 /** 노트 상세 아래의 '연결된 노트'. */
 export function NoteLinks({ noteId, openNote }: { noteId: string; openNote: (id: string) => void }) {
@@ -25,13 +25,13 @@ export function NoteLinks({ noteId, openNote }: { noteId: string; openNote: (id:
       <div className="stack linked">
         {linked.map((n) => (
           <button key={n.id} className="card list-item" onClick={() => openNote(n.id)}>
-            <span className="avatar">{glyphOf(n)}</span>
+            <span className="avatar"><NoteIcon note={n} /></span>
             <span className="grow">{titleOf(n)}</span>
           </button>
         ))}
       </div>
       <div className="chips wrap">
-        <button className="chip big on" onClick={() => { setQuery(''); setPicking(true) }}>+ 노트 연결</button>
+        <button className="chip big on" onClick={() => { setQuery(''); setPicking(true) }}><Icon name="connect" size={16} /> 노트 연결</button>
       </div>
       {picking && (
         <Sheet onClose={() => setPicking(false)}>
@@ -45,7 +45,7 @@ export function NoteLinks({ noteId, openNote }: { noteId: string; openNote: (id:
               return (
                 <button key={n.id} className="list-item" aria-pressed={on}
                   onClick={() => void (on ? disconnectNotes : connectNotes)(noteId, n.id)}>
-                  <span className="avatar">{glyphOf(n)}</span>
+                  <span className="avatar"><NoteIcon note={n} /></span>
                   <span className="grow">{titleOf(n)}</span>
                   {on && <Icon name="check" size={18} />}
                 </button>

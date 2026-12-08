@@ -97,7 +97,7 @@ h3 { font-size: 16px; font-weight: 600; margin: 0 0 8px; }
 .grow-text .title { font-weight: 500; }
 .grow-text .sub { color: var(--text-dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .icon-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px; }
-.icon-choice { aspect-ratio: 1; border-radius: 12px; border: 2px solid transparent; background: var(--surface-hi); font-size: 22px; }
+.icon-choice { aspect-ratio: 1; border-radius: 12px; border: 2px solid transparent; background: var(--surface-hi); display: grid; place-items: center; }
 .icon-choice.on { border-color: var(--orange); }
 
 .sheet-backdrop { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.4); display: flex; align-items: flex-end; justify-content: center; }
@@ -143,3 +143,12 @@ h3 { font-size: 16px; font-weight: 600; margin: 0 0 8px; }
 .sortable.sorting .sort-item:not(.lifted) { transition: transform .15s; }
 .sort-item.lifted { position: relative; z-index: 2; }
 .sort-item.lifted > .card { box-shadow: 0 10px 24px rgba(0,0,0,.18); border-color: var(--orange); }
+
+/* 손그림 아이콘: 먹선(currentColor) + 오렌지 포인트 + 형광펜 */
+.ink { overflow: visible; }
+.ink .point { fill: var(--point, var(--orange)); }
+.ink .marker { fill: #7FB6DD; opacity: .4; } /* 형광펜: 일랑 Ripple Blue */
+.fab, .btn.primary, .sync-banner, .dot.on { --point: #151515; } /* 오렌지 바탕에서는 포인트를 먹색으로 */
+.tabbar button svg { color: var(--text); }
+.tabbar button.on svg { color: var(--orange); --point: var(--text); }
+.chip .ink { vertical-align: -4px; }
