@@ -31,9 +31,11 @@ export function MemoCard(props: {
   onEdit?: () => void
   onDelete?: () => void
   trailing?: ReactNode
+  /** 처음부터 전문을 펼쳐 둔다 */
+  defaultOpen?: boolean
 }) {
   const { memo, selected, onSelect, onEdit, onDelete, trailing } = props
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(!!props.defaultOpen)
   const canEdit = !!onEdit
   // 메모를 누르면 전문이 펼쳐지고, 다시 누르면 접힌다. 글을 꾹 눌러 범위를 잡거나 드래그한 직후에는 펼침이 바뀌지 않게 한다.
   const handleClick = () => {

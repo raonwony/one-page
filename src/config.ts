@@ -7,5 +7,5 @@ export const GOOGLE_CLIENT_ID: string =
 
 export const BACKUP_FILE_NAME = 'note_app_backup.json'
 
-// 사람이 보는 앱 버전. 기능을 새로 배포할 때마다 하나씩 올린다. (v1 = 날짜 표시만 있던 때, v2 = 글 선택·'자리 찾은 메모' 노트 추가, v3 = 체크 칸으로만 선택·메모를 누르면 전문 펼침)
-export const APP_VERSION = 'v3'
+// 사람이 보는 앱 버전. 기능을 새로 배포할 때마다 하나씩 올린다. (v1 = 날짜 표시만 있던 때, v2 = 글 선택·'자리 찾은 메모' 노트 추가, v3 = 체크 칸으로만 선택·메모를 누르면 전문 펼침, v4 = 새 색상·받은함 검색·태그 추천·정리 타임·노트 연결·끌어서 순서 바꾸기)
+export const APP_VERSION = 'v4'

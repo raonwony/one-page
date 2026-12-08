@@ -1,10 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { koreanDate } from './format'
 import { Icon } from './Icons'
 import { MemoCard } from './MemoCard'
+import { NoteLinks } from './NoteLinks'
+import { Sortable } from './Sortable'
+import { ReviewScreen } from './Review'
+import { matchesQuery, tagsOf } from './search'
 import { AddExistingSheet, AttachSheet, CaptureSheet, ConfirmSheet, NoteFormSheet } from './Sheets'
 import {
-  dateKey, dateNotes, deleteMemo, getOrCreateDateNote, inboxMemos, memosOfNote, namedNotes,
+  ARCHIVE_NOTE_ID, dateKey, dateNotes, deleteMemo, getOrCreateDateNote, inboxMemos, memosOfNote, namedNotes,
   removeMemoFromNote, reorderMemosInNote, updateNoteBody, useStore,
 } from './store'
 import { DATE_NOTE_ICON, DEFAULT_NOTE_ICON, NOTE_ICONS, type Memo, type Note } from './types'
@@ -13,22 +17,51 @@ import { DATE_NOTE_ICON, DEFAULT_NOTE_ICON, NOTE_ICONS, type Memo, type Note } f
 
 export function InboxScreen({ openNote, toast }: { openNote: (id: string) => void; toast: (m: string) => void }) {
   const s = useStore()
-  const memos = inboxMemos(s)
+  const all = inboxMemos(s)
+  const [query, setQuery] = useState('')
+  const [tag, setTag] = useState<string | null>(null)
+  const tags = [...new Set(all.flatMap(tagsOf))].sort()
+  // 고른 태그의 메모가 모두 빠지면 태그 필터는 저절로 풀린다.
+  const activeTag = tag && tags.includes(tag) ? tag : null
+  const memos = all.filter((m) => (!activeTag || tagsOf(m).includes(activeTag)) && matchesQuery(m, query))
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [editing, setEditing] = useState<Memo | null>(null)
   const [deleting, setDeleting] = useState<Memo | null>(null)
   const [attaching, setAttaching] = useState(false)
+  const [reviewing, setReviewing] = useState(false)
   const has = selected.size > 0
   const toggle = (id: string) => setSelected((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n })
+
+  if (reviewing) return <ReviewScreen onClose={() => setReviewing(false)} />
 
   return (
     <>
       <header className="appbar">
         {has && <button className="icon-btn" onClick={() => setSelected(new Set())} aria-label="선택 해제"><Icon name="x" /></button>}
         <h1>{has ? `${selected.size}개 선택됨` : '받은함'}</h1>
+        <span className="grow" />
+        {!has && all.length > 0 && <button className="btn small" onClick={() => setReviewing(true)}><Icon name="review" size={16} /> 정리 타임</button>}
       </header>
       <div className="content stack">
-        {memos.length === 0 && (
+        {all.length > 0 && (
+          <div>
+            <div className="search">
+              <Icon name="search" size={18} />
+              <input className="input" value={query} placeholder="받은함 검색" aria-label="받은함 검색" onChange={(e) => setQuery(e.target.value)} />
+              {query && <button className="icon-btn" aria-label="검색어 지우기" onClick={() => setQuery('')}><Icon name="x" size={16} /></button>}
+            </div>
+            {tags.length > 0 && (
+              <div className="chips">
+                {tags.map((t) => (
+                  <button key={t} className={'chip' + (activeTag === t ? ' on' : '')} aria-pressed={activeTag === t}
+                    onClick={() => setTag(activeTag === t ? null : t)}>#{t}</button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {all.length > 0 && memos.length === 0 && <p className="hint">찾는 메모가 없어요.</p>}
+        {all.length === 0 && (
           <div className="empty"><Icon name="inbox" size={48} /><p>받은함이 비어 있어요.<br />오른쪽 아래 버튼으로 생각을 적어보세요.</p></div>
         )}
         {memos.map((m) => (
@@ -124,6 +157,14 @@ function NoteBody({ note }: { note: Note }) {
   const timer = useRef<number | undefined>(undefined)
   const latest = useRef(note.body)
   const noteId = note.id
+  const ref = useRef<HTMLTextAreaElement>(null)
+  // 글 길이만큼만 자리를 차지해, 본문이 비어 있으면 메모지가 바로 위에 보이게 한다.
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }, [body])
 
   useEffect(() => () => {
     window.clearTimeout(timer.current)
@@ -136,10 +177,10 @@ function NoteBody({ note }: { note: Note }) {
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => void updateNoteBody(noteId, v), 500)
   }
-  return <textarea className="note-body" value={body} placeholder="이 노트에 직접 적어보세요." onChange={(e) => onBody(e.target.value)} />
+  return <textarea ref={ref} rows={1} className="note-body" value={body} placeholder="이 노트에 직접 적어보세요." onChange={(e) => onBody(e.target.value)} />
 }
 
-export function NoteDetailScreen({ noteId, back, toast }: { noteId: string; back: () => void; toast: (m: string) => void }) {
+export function NoteDetailScreen({ noteId, back, openNote, toast }: { noteId: string; back: () => void; openNote: (id: string) => void; toast: (m: string) => void }) {
   const s = useStore()
   const note = s.notes.find((n) => n.id === noteId)
   const memos = memosOfNote(s, noteId)
@@ -166,11 +207,12 @@ export function NoteDetailScreen({ noteId, back, toast }: { noteId: string; back
       </header>
       <div className="content">
         {note && <NoteBody key={note.id} note={note} />}
-        <h2>붙인 메모지</h2>
         {memos.length === 0 && <p className="hint">아직 붙은 메모지가 없어요.</p>}
-        <div className="stack">
-          {memos.map((m, i) => (
-            <MemoCard key={m.id} memo={m} onEdit={() => setEditingMemo(m)}
+        <Sortable ids={memos.map((m) => m.id)} onReorder={(ids) => reorderMemosInNote(noteId, ids)}>
+          {(id, i) => {
+            const m = memos[i]
+            return (
+            <MemoCard key={id} memo={m} onEdit={() => setEditingMemo(m)}
               trailing={
                 <div className="memo-actions">
                   <button className="icon-btn" aria-label="위로" disabled={i === 0} onClick={() => move(i, -1)}><Icon name="up" size={18} /></button>
@@ -178,8 +220,10 @@ export function NoteDetailScreen({ noteId, back, toast }: { noteId: string; back
                   <button className="icon-btn" aria-label="노트에서 빼기" onClick={() => void removeMemoFromNote(noteId, m.id)}><Icon name="x" size={18} /></button>
                 </div>
               } />
-          ))}
-        </div>
+            )
+          }}
+        </Sortable>
+        {note && noteId !== ARCHIVE_NOTE_ID && <NoteLinks key={noteId} noteId={noteId} openNote={openNote} />}
       </div>
       <button className="fab" aria-label="메모지 추가" onClick={() => setAdding(true)}><Icon name="plus" size={26} /></button>
       {adding && <AddExistingSheet noteId={noteId} onClose={() => setAdding(false)} />}

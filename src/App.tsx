@@ -97,7 +97,7 @@ export default function App() {
       <SyncBanner />
       <main className="screen">
         {noteId ? (
-          <NoteDetailScreen noteId={noteId} back={closeNote} toast={toast} />
+          <NoteDetailScreen noteId={noteId} back={closeNote} openNote={openNote} toast={toast} />
         ) : tab === 'inbox' ? (
           <InboxScreen openNote={openNote} toast={toast} />
         ) : tab === 'notes' ? (

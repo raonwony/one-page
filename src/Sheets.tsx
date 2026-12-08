@@ -10,6 +10,7 @@ import {
 import { DATE_NOTE_ICON, DEFAULT_NOTE_ICON, NOTE_ICONS, type Memo, type Note } from './types'
 import { koreanDate } from './format'
 import { isIdeaBody } from './obsidianExport'
+import { suggestTags, typingTag } from './search'
 
 const IMAGE_EXTS: Record<string, string> = {
   'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/bmp': 'bmp', 'image/heic': 'heic',
@@ -48,6 +49,20 @@ export function CaptureSheet({ editing, onClose, onSaved }: { editing?: Memo; on
       prev.filter((i) => i.key === key).forEach((i) => URL.revokeObjectURL(i.url))
       return prev.filter((i) => i.key !== key)
     })
+  }
+
+  // #을 치면 전에 쓴 태그를 보여 줘서 비슷한 태그가 또 생기지 않게 한다.
+  const s = useStore()
+  const [caret, setCaret] = useState(init.length)
+  const typing = typingTag(text, caret)
+  const suggestions = typing ? suggestTags(allMemos(s).filter((m) => m.id !== editing?.id), typing.word) : []
+  function pickTag(tag: string) {
+    if (!typing) return
+    const rest = text.slice(caret).replace(/^[\p{L}\p{N}_-]* ?/u, '')
+    const head = text.slice(0, typing.start) + tag + ' '
+    setText(head + rest)
+    setCaret(head.length)
+    requestAnimationFrame(() => { ref.current?.focus(); ref.current?.setSelectionRange(head.length, head.length) })
   }
 
   const isIdea = isIdeaBody(text)
@@ -103,7 +118,8 @@ export function CaptureSheet({ editing, onClose, onSaved }: { editing?: Memo; on
         rows={5}
         value={text}
         placeholder="무엇이든 적어보세요. 링크를 붙여넣으면 자동으로 정리돼요."
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart) }}
+        onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
         onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void save() }}
         onPaste={(e) => {
           if (editing) return
@@ -111,6 +127,14 @@ export function CaptureSheet({ editing, onClose, onSaved }: { editing?: Memo; on
           if (files.length) { e.preventDefault(); addImages(files) }
         }}
       />
+      {suggestions.length > 0 && (
+        <div className="chips tag-suggest" aria-label="전에 쓴 태그">
+          {suggestions.map((t) => (
+            // 눌러도 입력창의 키보드가 내려가지 않게 한다.
+            <button key={t} className="chip" onPointerDown={(e) => e.preventDefault()} onClick={() => pickTag(t)}>#{t}</button>
+          ))}
+        </div>
+      )}
       {images.length > 0 && (
         <div className="thumbs">
           {images.map((i) => (
@@ -144,8 +168,8 @@ export function CaptureSheet({ editing, onClose, onSaved }: { editing?: Memo; on
 
 // ---------------- 노트 만들기 / 수정 ----------------
 
-export function NoteFormSheet({ editing, onClose, onDone }: { editing?: Note; onClose: () => void; onDone?: (n: Note) => void }) {
-  const [name, setName] = useState(editing?.name ?? '')
+export function NoteFormSheet({ editing, initialName, onClose, onDone }: { editing?: Note; initialName?: string; onClose: () => void; onDone?: (n: Note) => void }) {
+  const [name, setName] = useState(editing?.name ?? initialName ?? '')
   const [icon, setIcon] = useState(editing?.icon ?? DEFAULT_NOTE_ICON)
   async function save() {
     const n = name.trim()

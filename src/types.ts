@@ -37,6 +37,10 @@ export interface NoteMemoLink {
   position: number
   createdAt: string
   isDeleted: boolean
+  /** 있으면 노트↔노트 연결이다(memoId는 ''). 메모 연결과 같은 곳에 두어야 옛 버전 앱을 거쳐도 동기화에서 빠지지 않는다. */
+  toNoteId?: string
+  /** 순서(position)를 마지막으로 바꾼 시각. 기기끼리 순서를 맞출 때 더 최근 것이 이긴다. */
+  updatedAt?: string
 }
 
 export interface SyncPayload {

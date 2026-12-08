@@ -16,7 +16,7 @@ export default defineConfig({
         short_name: 'One.Page',
         description: '생각을 던져두고 노트에 붙여 정리하는 개인 메모',
         theme_color: '#F26A2E',
-        background_color: '#FAFAF8',
+        background_color: '#F7F5F0',
         display: 'standalone',
         orientation: 'portrait',
         start_url: './',

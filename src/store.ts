@@ -324,9 +324,11 @@ export async function reorderMemosInNote(noteId: string, orderedMemoIds: string[
   const db = await getDb()
   const links = (await db.getAll('links')).filter((l) => l.noteId === noteId && !l.isDeleted)
   const byMemo = new Map(links.map((l) => [l.memoId, l]))
+  // 노트의 순서 전체에 같은 시각을 찍어, 다른 기기에도 이 순서가 통째로 옮겨 가게 한다.
+  const updatedAt = nowIso()
   for (let i = 0; i < orderedMemoIds.length; i++) {
     const l = byMemo.get(orderedMemoIds[i])
-    if (l) await db.put('links', { ...l, position: i })
+    if (l) await db.put('links', { ...l, position: i, updatedAt })
   }
   const n = await db.get('notes', noteId)
   if (n) await db.put('notes', { ...n, updatedAt: nowIso() })
@@ -337,6 +339,41 @@ export async function removeMemoFromNote(noteId: string, memoId: string) {
   const db = await getDb()
   const links = (await db.getAll('links')).filter((l) => l.noteId === noteId && l.memoId === memoId)
   for (const l of links) await db.put('links', { ...l, isDeleted: true })
+  await afterWrite()
+}
+
+// ---------------- 노트 ↔ 노트 ----------------
+// 연결 한 건을 양쪽 노트에서 함께 보여 주므로 따로 백링크를 저장하지 않아도 양방향이 된다.
+
+export function linkedNotes(s: State, noteId: string): Note[] {
+  const ids = new Set<string>()
+  for (const l of s.links) {
+    if (l.isDeleted || !l.toNoteId) continue
+    if (l.noteId === noteId) ids.add(l.toNoteId)
+    else if (l.toNoteId === noteId) ids.add(l.noteId)
+  }
+  return s.notes.filter((n) => ids.has(n.id) && !n.isDeleted)
+}
+
+const joins = (l: NoteMemoLink, a: string, b: string) =>
+  !l.isDeleted && ((l.noteId === a && l.toNoteId === b) || (l.noteId === b && l.toNoteId === a))
+
+export async function connectNotes(a: string, b: string) {
+  if (a === b) return
+  const db = await getDb()
+  if ((await db.getAll('links')).some((l) => joins(l, a, b))) return
+  const now = new Date()
+  // 끊었다 다시 이으면 새 id를 쓴다. 병합할 때 '삭제'가 이기기 때문이다.
+  await db.put('links', {
+    id: `note-${a}-${b}-${now.getTime()}`, noteId: a, memoId: '', toNoteId: b,
+    position: 0, createdAt: now.toISOString(), isDeleted: false,
+  })
+  await afterWrite()
+}
+
+export async function disconnectNotes(a: string, b: string) {
+  const db = await getDb()
+  for (const l of (await db.getAll('links')).filter((l) => joins(l, a, b))) await db.put('links', { ...l, isDeleted: true })
   await afterWrite()
 }
 
@@ -404,8 +441,19 @@ export async function mergeRemote(remote: SyncPayload) {
   }
   for (const rl of remote.links ?? []) {
     const local = await db.get('links', rl.id)
-    if (!local) await db.put('links', { ...rl, isDeleted: rl.isDeleted ?? false })
-    else if (rl.isDeleted && !local.isDeleted) await db.put('links', { ...local, isDeleted: true })
+    if (!local) {
+      await db.put('links', { ...rl, isDeleted: rl.isDeleted ?? false })
+      continue
+    }
+    // 순서는 더 최근에 바꾼 쪽을 따르고, 삭제는 어느 쪽에서 했든 유지한다.
+    const reordered = !!rl.updatedAt && parseDate(rl.updatedAt) > parseDate(local.updatedAt ?? '')
+    const deleted = local.isDeleted || !!rl.isDeleted
+    if (reordered || deleted !== local.isDeleted) {
+      await db.put('links', {
+        ...local, isDeleted: deleted,
+        ...(reordered ? { position: rl.position, updatedAt: rl.updatedAt } : {}),
+      })
+    }
   }
   await afterWrite(false)
 }
