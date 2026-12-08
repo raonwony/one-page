@@ -39,6 +39,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
         navigateFallback: 'index.html',
+        // 설치한 앱에서도 개인정보처리방침은 앱 화면이 아니라 그 페이지가 열리게 한다.
+        navigateFallbackDenylist: [/privacy\.html$/],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/.*/i,
