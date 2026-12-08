@@ -53,7 +53,7 @@ export function ReviewScreen({ onClose }: { onClose: () => void }) {
       <div className="content">
         {!memo ? (
           <div className="empty">
-            <Icon name="check" size={48} />
+            <Icon name="star" size={140} />
             <p>정리를 마쳤어요.<br />{placed > 0 ? `${placed}장이 자리를 찾았어요.` : '다음에 다시 만나요.'}</p>
             <button className="btn primary" onClick={onClose}>받은함으로</button>
           </div>
