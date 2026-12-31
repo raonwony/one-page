@@ -2,10 +2,13 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Icon } from './Icons'
 import { getSyncState, signIn, signOut, subscribeSync, sync } from './drive'
 import { APP_VERSION } from './config'
-import { exportPayload, mergeRemote } from './store'
 import {
-  chooseFolder, getExportStatus, refreshExportStatus, reauthorize, runExport, setExportEnabled, subscribeExport,
-} from './obsidianExport'
+  ARCHIVE_NOTE_ID, exportLogsSorted, exportPayload, mergeRemote, namedNotes, useStore,
+} from './store'
+import {
+  applyReceiptFromBridge, chooseBridgeFolder, exportToBridge, getBridgeStatus,
+  reauthorizeBridge, refreshBridgeStatus, subscribeBridge, toggleIncludedNote,
+} from './aiBridge'
 import type { SyncPayload } from './types'
 
 function lastTime(ts?: number) {
@@ -13,62 +16,168 @@ function lastTime(ts?: number) {
   return new Date(ts).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
 }
 
-function ObsidianExport({ toast }: { toast: (m: string) => void }) {
-  const ex = useSyncExternalStore(subscribeExport, getExportStatus)
+const DEST_LABELS: Record<string, string> = {
+  ilang: '일랑',
+  obsidian: '옵시디언',
+  notion: '노션',
+}
+
+function AiBridgeCard({ toast }: { toast: (m: string) => void }) {
+  const s = useStore()
+  const st = useSyncExternalStore(subscribeBridge, getBridgeStatus)
   const [busy, setBusy] = useState(false)
-  useEffect(() => { void refreshExportStatus() }, [])
+  useEffect(() => { void refreshBridgeStatus() }, [])
+
+  const selectableNotes = namedNotes(s).filter((n) => n.id !== ARCHIVE_NOTE_ID)
 
   async function guard(fn: () => Promise<void>) {
     setBusy(true)
     try { await fn() } catch (e) { toast(`실패했어요: ${e instanceof Error ? e.message : e}`) } finally { setBusy(false) }
   }
+
   const pick = () => guard(async () => {
-    const r = await chooseFolder((n, name) => window.confirm(`💡 메모 ${n}개를 "${name}" 폴더로 내보낼까요?\n(파일이 ${n}개 새로 생겨요. 기존 파일은 건드리지 않아요.)`))
-    if (r === 'ok') toast('폴더를 연결했어요')
-  })
-  const now = () => guard(async () => {
-    const n = await runExport()
-    toast(n > 0 ? `${n}건 내보냈어요` : '내보낼 메모가 없어요')
+    const r = await chooseBridgeFolder()
+    if (r === 'ok') toast('브릿지 폴더를 연결했어요')
   })
   const allow = () => guard(async () => {
-    const p = await reauthorize()
-    toast(p === 'granted' ? '권한을 허용했어요' : '권한이 허용되지 않았어요. 주소창 옆 자물쇠 아이콘에서 이 사이트의 파일 편집 권한을 확인해 주세요.')
+    const p = await reauthorizeBridge()
+    toast(p === 'granted' ? '권한을 허용했어요' : '권한이 허용되지 않았어요. 주소창 옆 자물쇠 아이콘에서 파일 편집 권한을 확인해 주세요.')
+  })
+  const doExport = () => guard(async () => {
+    const n = await exportToBridge()
+    toast(n > 0 ? `${n}건을 inbox.json으로 내보냈어요` : '내보낼 메모가 없어요 (빈 inbox.json 생성)')
+  })
+  const doApply = () => guard(async () => {
+    const { removed, total } = await applyReceiptFromBridge()
+    if (total === 0) toast('아직 receipt.json 파일이 없어요')
+    else toast(`${total}건 확인 · ${removed}건을 앱에서 비우고 기록을 남겼어요`)
   })
 
   return (
     <div className="card pad">
-      <h3>옵시디언 내보내기</h3>
-      {!ex.supported ? (
-        <p className="hint">맥 크롬에서만 사용 가능해요. (이 브라우저는 앱이 폴더에 직접 저장하는 기능을 지원하지 않아요)</p>
+      <h3>AI 정리 브릿지</h3>
+      {!st.supported ? (
+        <p className="hint">맥 크롬에서만 폴더 연결을 쓸 수 있어요. (보낸 기록은 아래에서 계속 볼 수 있어요)</p>
       ) : (
         <>
-          <p className="hint">메모 맨 앞에 💡를 붙이면, 고른 폴더(옵시디언 inbox)에 파일(.md)로 한 번만 내보내요. 사진 메모는 글만 내보내요.</p>
-          {!ex.configured ? (
+          <p className="hint">
+            받은함과 선택한 노트의 메모를 맥 폴더(<code>inbox.json</code>)로 내보내고, AI가 정리한 결과(<code>receipt.json</code>)를 반영해 앱을 비워요.
+          </p>
+          {!st.configured ? (
             <div className="row">
               <button className="btn primary" disabled={busy} onClick={() => void pick()}>폴더 고르기</button>
             </div>
           ) : (
             <>
-              <p className="hint">폴더: <b>{ex.folderName}</b> · {ex.enabled ? '켜짐' : '꺼짐'}</p>
-              {ex.lastExportAt && <p className="hint">마지막 내보내기 {new Date(ex.lastExportAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>}
-              {ex.enabled && <p className={'hint' + (ex.pending > 0 ? ' warn' : '')}>내보내기 대기 {ex.pending}건</p>}
-              {ex.permission !== 'granted' && ex.enabled && !ex.error && <p className="hint warn">폴더 권한이 필요해요. 아래 버튼으로 다시 허용해 주세요.</p>}
-              {ex.error && <p className="hint error">{ex.error}</p>}
+              <p className="hint">폴더: <b>{st.folderName}</b> · 정리 대기 <b>{st.pendingCount}건</b></p>
+              {st.lastExportAt && (
+                <p className="hint">마지막 내보내기 {new Date(st.lastExportAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
+              )}
+              {st.hasReceipt && <p className="hint warn">정리 결과(receipt.json)가 도착했어요! 아래 "정리 반영"을 눌러 주세요.</p>}
+              {st.permission !== 'granted' && !st.error && (
+                <p className="hint warn">폴더 권한이 필요해요. 아래 버튼으로 다시 허용해 주세요.</p>
+              )}
+              {st.error && <p className="hint error">{st.error}</p>}
+
+              {selectableNotes.length > 0 && (
+                <div style={{ margin: '10px 0' }}>
+                  <p className="hint">받은함 외에 함께 내보낼 노트:</p>
+                  <div className="chips wrap">
+                    {selectableNotes.map((n) => {
+                      const on = st.includedNoteIds.includes(n.id)
+                      return (
+                        <button
+                          key={n.id}
+                          type="button"
+                          className={'chip' + (on ? ' on' : '')}
+                          onClick={() => void toggleIncludedNote(n.id)}
+                        >
+                          {n.name || '(제목 없음)'}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div className="row">
-                {ex.enabled && ex.permission !== 'granted' && (
+                {st.permission !== 'granted' && (
                   <button className="btn primary" disabled={busy} onClick={() => void allow()}>권한 다시 허용</button>
                 )}
-                {ex.enabled && (
-                  <button className="btn primary" disabled={busy || ex.running || ex.permission !== 'granted'} onClick={() => void now()}>
-                    <Icon name="upload" size={18} /> {ex.running ? '내보내는 중…' : '지금 내보내기'}
-                  </button>
-                )}
+                <button
+                  className={'btn' + (st.hasReceipt ? '' : ' primary')}
+                  disabled={busy || st.running || st.permission !== 'granted'}
+                  onClick={() => void doExport()}
+                >
+                  <Icon name="upload" size={18} /> 정리용 내보내기
+                </button>
+                <button
+                  className={'btn' + (st.hasReceipt ? ' primary' : '')}
+                  disabled={busy || st.running || st.permission !== 'granted'}
+                  onClick={() => void doApply()}
+                >
+                  <Icon name="check" size={18} /> 정리 반영
+                </button>
                 <button className="btn" disabled={busy} onClick={() => void pick()}>폴더 변경</button>
-                <button className="btn" disabled={busy} onClick={() => void guard(() => setExportEnabled(!ex.enabled))}>{ex.enabled ? '끄기' : '켜기'}</button>
               </div>
             </>
           )}
         </>
+      )}
+    </div>
+  )
+}
+
+function ExportLogCard() {
+  const s = useStore()
+  const [q, setQ] = useState('')
+  const [showAll, setShowAll] = useState(false)
+  const logs = exportLogsSorted(s)
+  const needle = q.trim().toLowerCase()
+  const filtered = needle
+    ? logs.filter((l) => {
+        const dest = DEST_LABELS[l.destination] ?? l.destination
+        return `${l.summary} ${dest} ${l.target ?? ''}`.toLowerCase().includes(needle)
+      })
+    : logs
+  const visible = showAll || needle ? filtered : filtered.slice(0, 15)
+
+  return (
+    <div className="card pad">
+      <h3>외부로 보낸 기록 ({logs.length})</h3>
+      <p className="hint">일랑·옵시디언·노션으로 옮기고 앱에서 비운 메모의 1줄 영수증이에요.</p>
+      {logs.length > 0 && (
+        <div className="search" style={{ margin: '8px 0' }}>
+          <input
+            type="search"
+            placeholder="보낸 메모 검색 (내용·목적지)"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </div>
+      )}
+      {visible.length === 0 ? (
+        <p className="hint">{logs.length === 0 ? '아직 외부로 보낸 기록이 없어요.' : '검색 결과가 없어요.'}</p>
+      ) : (
+        <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0', display: 'grid', gap: 6 }}>
+          {visible.map((l) => {
+            const d = new Date(l.exportedAt)
+            const dateStr = Number.isNaN(d.getTime()) ? '' : `${d.getMonth() + 1}/${d.getDate()}`
+            const dest = DEST_LABELS[l.destination] ?? l.destination
+            return (
+              <li key={l.id} style={{ fontSize: 13, lineHeight: 1.4, borderBottom: '1px solid var(--line)', paddingBottom: 6 }}>
+                <span className="hint" style={{ margin: 0 }}>{dateStr} · </span>
+                <b>[{dest}]</b> {l.summary}
+                {l.target && <div className="hint" style={{ margin: '2px 0 0', fontSize: 12 }}>{l.target}</div>}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {!needle && filtered.length > 15 && (
+        <button className="btn small" style={{ marginTop: 8 }} onClick={() => setShowAll(!showAll)}>
+          {showAll ? '접기' : `전체 ${filtered.length}건 보기`}
+        </button>
       )}
     </div>
   )
@@ -143,7 +252,8 @@ export function SettingsScreen({ toast }: { toast: (m: string) => void }) {
           </div>
         </div>
 
-        <ObsidianExport toast={toast} />
+        <AiBridgeCard toast={toast} />
+        <ExportLogCard />
 
         <p className="hint">버전 {APP_VERSION} · {__BUILD_ID__}</p>
         <p className="hint"><a href="./privacy.html" target="_blank" rel="noreferrer">개인정보처리방침</a></p>

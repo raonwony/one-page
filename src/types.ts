@@ -43,11 +43,21 @@ export interface NoteMemoLink {
   updatedAt?: string
 }
 
+export interface ExportLog {
+  id: string
+  memoId: string
+  summary: string
+  destination: string // 'ilang' | 'obsidian' | 'notion' | etc.
+  target?: string
+  exportedAt: string
+}
+
 export interface SyncPayload {
   version: number
   memos: (Memo & { imageData?: string })[]
   notes: Note[]
   links: NoteMemoLink[]
+  exportLogs?: ExportLog[]
 }
 
 /** 노트 종류: 저장되는 키 → 이름. 그림은 Icons 의 같은 키. */

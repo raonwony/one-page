@@ -1,15 +1,16 @@
 import { useSyncExternalStore } from 'react'
 import { getDb } from './db'
-import { DEFAULT_NOTE_ICON, parseDate, type Memo, type Note, type NoteMemoLink, type SyncPayload } from './types'
+import { DEFAULT_NOTE_ICON, parseDate, type ExportLog, type Memo, type Note, type NoteMemoLink, type SyncPayload } from './types'
 
 export interface State {
   ready: boolean
   memos: Memo[]
   notes: Note[]
   links: NoteMemoLink[]
+  exportLogs: ExportLog[]
 }
 
-let state: State = { ready: false, memos: [], notes: [], links: [] }
+let state: State = { ready: false, memos: [], notes: [], links: [], exportLogs: [] }
 const listeners = new Set<() => void>()
 let changeHook: (() => void) | null = null
 
@@ -38,22 +39,24 @@ const newId = () => crypto.randomUUID()
 
 export async function initStore() {
   const db = await getDb()
-  const [memos, notes, links] = await Promise.all([
+  const [memos, notes, links, exportLogs] = await Promise.all([
     db.getAll('memos'),
     db.getAll('notes'),
     db.getAll('links'),
+    db.getAll('exportLogs'),
   ])
-  emit({ ready: true, memos, notes, links })
+  emit({ ready: true, memos, notes, links, exportLogs })
 }
 
 async function reload() {
   const db = await getDb()
-  const [memos, notes, links] = await Promise.all([
+  const [memos, notes, links, exportLogs] = await Promise.all([
     db.getAll('memos'),
     db.getAll('notes'),
     db.getAll('links'),
+    db.getAll('exportLogs'),
   ])
-  emit({ memos, notes, links })
+  emit({ memos, notes, links, exportLogs })
 }
 
 async function afterWrite(userChange = true) {
@@ -396,9 +399,59 @@ function base64ToBlob(b64: string, ext: string): Blob {
   return new Blob([bytes], { type: mime })
 }
 
+export function exportLogsSorted(s: State): ExportLog[] {
+  return [...s.exportLogs].sort((a, b) => parseDate(b.exportedAt) - parseDate(a.exportedAt))
+}
+
+export async function applyBridgeReceipt(
+  items: { memoId: string; destination: string; summary?: string; target?: string }[],
+  processedAt?: string,
+): Promise<number> {
+  const db = await getDb()
+  const now = processedAt || nowIso()
+  const allLinks = await db.getAll('links')
+  let removed = 0
+
+  for (const item of items) {
+    if (!item.memoId || item.destination === 'keep') continue
+    const memo = await db.get('memos', item.memoId)
+    const fallbackSummary = memo
+      ? (memo.body.split(/\r?\n/).find((l) => l.trim()) ?? memo.linkTitle ?? memo.url ?? '(사진 메모)').trim().slice(0, 60)
+      : '(삭제된 메모)'
+    if (memo && !memo.isDeleted) {
+      await db.put('memos', { ...memo, isDeleted: true, updatedAt: nowIso() })
+      removed++
+    }
+    for (const l of allLinks) {
+      if (l.memoId === item.memoId && !l.isDeleted) {
+        await db.put('links', { ...l, isDeleted: true })
+      }
+    }
+    const logId = `log-${item.memoId}`
+    const existing = await db.get('exportLogs', logId)
+    if (!existing) {
+      await db.put('exportLogs', {
+        id: logId,
+        memoId: item.memoId,
+        summary: (item.summary ?? fallbackSummary).trim() || '(내용 없음)',
+        destination: item.destination,
+        ...(item.target ? { target: item.target } : {}),
+        exportedAt: now,
+      })
+    }
+  }
+  await afterWrite()
+  return removed
+}
+
 export async function exportPayload(): Promise<SyncPayload> {
   const db = await getDb()
-  const [memos, notes, links] = await Promise.all([db.getAll('memos'), db.getAll('notes'), db.getAll('links')])
+  const [memos, notes, links, exportLogs] = await Promise.all([
+    db.getAll('memos'),
+    db.getAll('notes'),
+    db.getAll('links'),
+    db.getAll('exportLogs'),
+  ])
   const outMemos: SyncPayload['memos'] = []
   for (const m of memos) {
     const copy: SyncPayload['memos'][number] = { ...m }
@@ -408,7 +461,7 @@ export async function exportPayload(): Promise<SyncPayload> {
     }
     outMemos.push(copy)
   }
-  return { version: 1, memos: outMemos, notes, links }
+  return { version: 1, memos: outMemos, notes, links, exportLogs }
 }
 
 export async function mergeRemote(remote: SyncPayload) {
@@ -453,6 +506,12 @@ export async function mergeRemote(remote: SyncPayload) {
         ...local, isDeleted: deleted,
         ...(reordered ? { position: rl.position, updatedAt: rl.updatedAt } : {}),
       })
+    }
+  }
+  for (const log of remote.exportLogs ?? []) {
+    const local = await db.get('exportLogs', log.id)
+    if (!local || parseDate(log.exportedAt) > parseDate(local.exportedAt)) {
+      await db.put('exportLogs', log)
     }
   }
   await afterWrite(false)

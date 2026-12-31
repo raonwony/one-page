@@ -10,7 +10,7 @@ import {
 import { DEFAULT_NOTE_ICON, NOTE_ICONS, type Memo, type Note } from './types'
 import { NoteIcon } from './NoteIcon'
 import { koreanDate } from './format'
-import { isIdeaBody } from './obsidianExport'
+import { isIdeaBody } from './aiBridge'
 import { suggestTags, typingTag } from './search'
 
 const IMAGE_EXTS: Record<string, string> = {
