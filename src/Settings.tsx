@@ -43,14 +43,22 @@ function AiBridgeCard({ toast }: { toast: (m: string) => void }) {
     const p = await reauthorizeBridge()
     toast(p === 'granted' ? '권한을 허용했어요' : '권한이 허용되지 않았어요. 주소창 옆 자물쇠 아이콘에서 파일 편집 권한을 확인해 주세요.')
   })
-  const doExport = () => guard(async () => {
-    const n = await exportToBridge()
-    toast(n > 0 ? `${n}건을 inbox.json으로 내보냈어요` : '내보낼 메모가 없어요 (빈 inbox.json 생성)')
+  const doExport = (includeReviewed = false) => guard(async () => {
+    const { count, imageCount } = await exportToBridge({ includeReviewed })
+    if (count === 0) toast('새로 내보낼 메모가 없어요 (빈 inbox.json 생성)')
+    else if (imageCount > 0) toast(`${count}건(사진 ${imageCount}장 포함)을 내보냈어요`)
+    else toast(`${count}건을 inbox.json으로 내보냈어요`)
   })
   const doApply = () => guard(async () => {
-    const { removed, total } = await applyReceiptFromBridge()
+    const { removed, discarded, kept, total } = await applyReceiptFromBridge()
     if (total === 0) toast('아직 receipt.json 파일이 없어요')
-    else toast(`${total}건 확인 · ${removed}건을 앱에서 비우고 기록을 남겼어요`)
+    else {
+      const parts = []
+      if (removed > 0) parts.push(`이동 ${removed}건`)
+      if (discarded > 0) parts.push(`삭제 ${discarded}건`)
+      if (kept > 0) parts.push(`유지 ${kept}건`)
+      toast(`정리 반영 완료 (${parts.join(' · ') || `${total}건`})`)
+    }
   })
 
   return (
@@ -69,7 +77,10 @@ function AiBridgeCard({ toast }: { toast: (m: string) => void }) {
             </div>
           ) : (
             <>
-              <p className="hint">폴더: <b>{st.folderName}</b> · 정리 대기 <b>{st.pendingCount}건</b></p>
+              <p className="hint">
+                폴더: <b>{st.folderName}</b> · 정리 대기 <b>{st.pendingCount}건</b>
+                {st.reviewedCount > 0 && <> · 유지 보관 <b>{st.reviewedCount}건</b></>}
+              </p>
               {st.lastExportAt && (
                 <p className="hint">마지막 내보내기 {new Date(st.lastExportAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
               )}
@@ -107,7 +118,7 @@ function AiBridgeCard({ toast }: { toast: (m: string) => void }) {
                 <button
                   className={'btn' + (st.hasReceipt ? '' : ' primary')}
                   disabled={busy || st.running || st.permission !== 'granted'}
-                  onClick={() => void doExport()}
+                  onClick={() => void doExport(false)}
                 >
                   <Icon name="upload" size={18} /> 정리용 내보내기
                 </button>
@@ -120,6 +131,17 @@ function AiBridgeCard({ toast }: { toast: (m: string) => void }) {
                 </button>
                 <button className="btn" disabled={busy} onClick={() => void pick()}>폴더 변경</button>
               </div>
+              {st.reviewedCount > 0 && (
+                <div className="row" style={{ marginTop: 8 }}>
+                  <button
+                    className="btn small"
+                    disabled={busy || st.running || st.permission !== 'granted'}
+                    onClick={() => void doExport(true)}
+                  >
+                    유지 보관 메모 포함 전체 다시 내보내기
+                  </button>
+                </div>
+              )}
             </>
           )}
         </>

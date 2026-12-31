@@ -406,27 +406,36 @@ export function exportLogsSorted(s: State): ExportLog[] {
 export async function applyBridgeReceipt(
   items: { memoId: string; destination: string; summary?: string; target?: string }[],
   processedAt?: string,
-): Promise<number> {
+): Promise<{ removed: number; discarded: number; keptUpdatedAt: Record<string, string> }> {
   const db = await getDb()
   const now = processedAt || nowIso()
   const allLinks = await db.getAll('links')
   let removed = 0
+  let discarded = 0
+  const keptUpdatedAt: Record<string, string> = {}
 
   for (const item of items) {
-    if (!item.memoId || item.destination === 'keep') continue
+    if (!item.memoId) continue
     const memo = await db.get('memos', item.memoId)
+    if (item.destination === 'keep') {
+      if (memo && !memo.isDeleted) keptUpdatedAt[item.memoId] = memo.updatedAt
+      continue
+    }
+    const isDiscard = item.destination === 'discard'
     const fallbackSummary = memo
       ? (memo.body.split(/\r?\n/).find((l) => l.trim()) ?? memo.linkTitle ?? memo.url ?? '(사진 메모)').trim().slice(0, 60)
       : '(삭제된 메모)'
     if (memo && !memo.isDeleted) {
       await db.put('memos', { ...memo, isDeleted: true, updatedAt: nowIso() })
-      removed++
+      if (isDiscard) discarded++
+      else removed++
     }
     for (const l of allLinks) {
       if (l.memoId === item.memoId && !l.isDeleted) {
         await db.put('links', { ...l, isDeleted: true })
       }
     }
+    if (isDiscard) continue
     const logId = `log-${item.memoId}`
     const existing = await db.get('exportLogs', logId)
     if (!existing) {
@@ -441,7 +450,7 @@ export async function applyBridgeReceipt(
     }
   }
   await afterWrite()
-  return removed
+  return { removed, discarded, keptUpdatedAt }
 }
 
 export async function exportPayload(): Promise<SyncPayload> {
